@@ -29,7 +29,7 @@ canvas{display:block;margin:auto;width:min(100%,calc((100dvh - 360px) * 4 / 3));
 .pad .h{left:0;right:0;top:44px;height:44px}
 .pad .v{top:0;bottom:0;left:44px;width:44px}
 .pad b{position:absolute;top:44px;width:44px;height:44px;border-radius:7px;display:grid;place-items:center;color:#6a5fa3;font-weight:400}
-.pad .lf{left:0}.pad .rt{right:0}
+.pad .lf{left:0}.pad .rt{right:0}.pad .dn{left:44px;top:88px}
 .pad b.on{background:#3a3160;color:#ffd23f}
 .ab{grid-area:a;display:flex;gap:18px;align-items:center;justify-content:center;transform:rotate(-22deg)}
 .ab button{width:66px;height:66px;border-radius:50%;border:0;background:#ff4f8b;color:#fff;font:14px "Press Start 2P",monospace;box-shadow:inset -3px -5px 0 #c42e63,0 5px 0 #2b1250;touch-action:none;cursor:pointer}
@@ -61,6 +61,8 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
  .pad i{display:none}
  .pad b{top:6px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.25);color:#fff;font-size:28px}
  .pad b.on{background:rgba(255,210,63,.5);color:#fff}
+ .pad{height:128px}
+ .pad .dn{top:66px;left:calc(50% - 28px);width:56px;height:56px;font-size:20px}
  .ab{transform:none;gap:10px}
  .ab button{width:78px;height:78px;font-size:18px;background:rgba(255,79,139,.8);border:2px solid rgba(255,255,255,.3);box-shadow:none}
  .ab button:last-child{margin-bottom:54px}
@@ -87,7 +89,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
 <div class="gb" id="gb">
  <div class="scr"><canvas id="c" width="256" height="192"></canvas><p>POCKET <b>16</b></p></div>
  <p class="rot">Turn your phone sideways for a bigger screen</p>
- <div class="pad" id="dpad" aria-label="Direction pad"><i class="h"></i><i class="v"></i><b class="lf" id="dl">◀</b><b class="rt" id="dr">▶</b></div>
+ <div class="pad" id="dpad" aria-label="Direction pad"><i class="h"></i><i class="v"></i><b class="lf" id="dl">◀</b><b class="rt" id="dr">▶</b><b class="dn" id="dd">▼</b></div>
  <div class="ab"><button id="bB" aria-label="B: run and throw">B</button><button id="bA" aria-label="A: jump">A</button></div>
  <div class="mid"><button id="bSnd">SOUND ON</button><button id="bStart">START</button></div>
 </div>
@@ -115,13 +117,18 @@ function hold(el,k){
 hold(document.getElementById('bA'),'jump');
 hold(document.getElementById('bB'),'run');
 hold(document.getElementById('bStart'),'start');
-const dp=document.getElementById('dpad'),dl=document.getElementById('dl'),dr=document.getElementById('dr');
+const dp=document.getElementById('dpad'),dl=document.getElementById('dl'),dr=document.getElementById('dr'),dd=document.getElementById('dd');
 let dpId=null;
-function dpSet(l,r){setK('left',l);setK('right',r);dl.classList.toggle('on',!!l);dr.classList.toggle('on',!!r)}
-function dpUpd(e){const b=dp.getBoundingClientRect();const dx=e.clientX-(b.left+b.width/2);dpSet(dx<-8,dx>8)}
+function dpSet(l,r,d){setK('left',l);setK('right',r);setK('down',d);dl.classList.toggle('on',!!l);dr.classList.toggle('on',!!r);dd.classList.toggle('on',!!d)}
+function dpUpd(e){
+ const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest?el.closest('#dpad b'):null;
+ if(b){dpSet(b===dl,b===dr,b===dd);return}
+ const r=dp.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ if(Math.abs(dx)>=Math.abs(dy))dpSet(dx<-8,dx>8,0);else dpSet(0,0,dy>8);
+}
 dp.addEventListener('pointerdown',e=>{e.preventDefault();audioInit();dpId=e.pointerId;try{dp.setPointerCapture(e.pointerId)}catch(_){}dpUpd(e)});
 dp.addEventListener('pointermove',e=>{if(e.pointerId===dpId)dpUpd(e)});
-['pointerup','pointercancel','lostpointercapture'].forEach(t=>dp.addEventListener(t,e=>{if(e.pointerId===dpId){dpId=null;dpSet(0,0)}}));
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>dp.addEventListener(t,e=>{if(e.pointerId===dpId){dpId=null;dpSet(0,0,0)}}));
 cv.addEventListener('pointerdown',e=>{audioInit();if(state==='title'||state==='win'||state==='over')E.start=1});
 document.getElementById('gb').addEventListener('touchstart',e=>{if(e.target.closest('button,#dpad'))e.preventDefault()},{passive:false});
 
@@ -166,6 +173,7 @@ const SFX={
  flag:()=>seq([392,523,659,784,1047,1319,1568,0,1568,1568],0.09,'square',0.13),
  pause:()=>seq([1319,988,1319,988],0.06,'square',0.1),
  win:()=>seq([523,0,523,659,784,0,659,784,1047,0,0,1047,1047],0.12,'square',0.14),
+ pipe:()=>seq([523,392,262,196,523,392,262,196],0.05,'square',0.12),
  tick:()=>tone(1500,0.03,'square',0.05)
 };
 const SONGS={
@@ -233,6 +241,7 @@ B.prototype={
  col(x,h){return this.fill(x,x,10-h,9,'S')},
  e(t,...xs){xs.forEach(x=>this.en.push({t,x,y:9}));return this},
  ea(t,x,y){this.en.push({t,x,y});return this},
+ warp(x,back){(this.warps=this.warps||[]).push({x,back});return this},
  end(flag,cp){this.flag=flag;this.put(flag,9,'S');this.house=flag+5;this.cp=cp;return this}
 };
 const LEVELS=[
@@ -241,25 +250,25 @@ const LEVELS=[
   .put(14,6,'?').put(18,6,'BMB?B').put(20,2,'?')
   .pipe(26,2).pipe(36,3).pipe(45,4).pipe(56,4).put(30,7,'ooo')
   .put(62,6,'B?B').put(74,6,'BMB').put(77,2,'BBBBBBBB')
-  .put(89,2,'BBB?').put(92,6,'B')
+  .put(89,2,'BBB?').put(92,6,'C')
   .put(96,6,'BB').put(101,6,'?').put(104,6,'?').put(104,2,'M').put(107,6,'?')
-  .put(114,6,'B').put(117,2,'BBB').put(122,2,'B??B').put(123,6,'BB')
+  .put(114,6,'B').put(117,2,'BCB').put(122,2,'B??B').put(123,6,'BB')
   .up(130,4).down(136,4).up(146,4).col(150,4).down(153,4)
   .pipe(162,2).put(167,6,'BB?B').pipe(178,2).up(181,8).col(189,8)
-  .e('g',22,40,51,53,97,99,112,114,125,127,140,170,172).e('x',60,110).ea('g',80,1).ea('g',82,1)
+  .warp(56,162).e('g',22,40,51,53,97,99,112,114,125,127,140,170,172).e('x',60,110).ea('g',80,1).ea('g',82,1)
   .end(197,100),
  ()=>new B(200,'cave','GLOWING CAVE')
   .gr(0,40).gr(43,80).gr(84,120).gr(124,160).gr(163,199)
   .fill(4,186,0,0,'S')
   .put(10,6,'?M?').fill(20,30,1,3,'B').put(22,7,'oooo')
-  .pipe(34,3).put(38,6,'BB').put(50,6,'BBBBB').put(52,3,'M').put(55,8,'oooo')
+  .pipe(34,3).put(38,6,'BC').put(50,6,'BBBBB').put(52,3,'M').put(55,8,'oooo')
   .up(64,3).down(70,3).put(67,4,'ooo')
-  .put(86,6,'??????').put(86,3,'oooooo').fill(95,104,7,7,'B').put(98,4,'oooo')
+  .put(86,6,'??????').put(86,3,'oooooo').fill(95,104,7,7,'B').put(99,7,'C').put(98,4,'oooo')
   .put(108,6,'BMB').pipe(114,2).pipe(117,3)
   .put(128,6,'B?B?B').put(128,3,'ooooo')
   .up(140,4).col(144,4).down(145,4)
   .put(150,6,'??').pipe(156,2).up(170,6).col(176,6)
-  .e('g',16,18,36,46,48,60,62,75,77,92,100,110,112,132,134,136,152).e('x',26,88,166)
+  .warp(34,114).e('g',16,18,36,46,48,60,62,75,77,92,100,110,112,132,134,136,152).e('x',26,88,166)
   .end(184,90),
  ()=>new B(224,'sky','SUNSET SKYWAY')
   .gr(0,20).put(23,8,'====').put(29,6,'====').put(35,8,'====')
@@ -267,12 +276,12 @@ const LEVELS=[
   .put(58,7,'===').put(63,5,'===').put(68,7,'===').put(63,3,'ooo')
   .gr(72,90).pipe(80,3).put(84,6,'M').put(86,6,'??')
   .put(93,8,'==').put(97,6,'==').put(101,4,'==').put(105,6,'==').put(109,8,'==').put(101,2,'oo')
-  .gr(112,140).put(118,6,'BBBBB').put(120,2,'?')
+  .gr(112,140).put(118,6,'BBCBB').put(120,2,'?')
   .put(143,7,'====').put(149,7,'====').put(143,4,'oooo')
   .gr(155,170).up(163,4).fill(167,170,6,9,'S')
   .gr(175,223).fill(175,176,6,9,'S').down(177,4).put(184,6,'B?B')
   .up(190,8).col(198,8)
-  .e('g',12,14,48,50,76,78,87,125,127,130,132,160).e('x',53,135,186).ea('g',144,6).ea('g',150,6)
+  .pipe(137,2).warp(80,137).e('g',12,14,48,50,76,78,87,125,127,130,132,160).e('x',53,135,186).ea('g',144,6).ea('g',150,6)
   .end(207,112)
 ];
 const THEMES={
@@ -280,11 +289,21 @@ const THEMES={
  cave:{sky:'#1a1433',hill:'#2a2150',hillD:'#221a44',crystal:'#79f2ff',grass:'#8e7dff',grassD:'#5a46d6',dirt:'#3f3570',dirtD:'#2c2455',brick:'#4f7cff',brickL:'#9bb6ff',mortar:'#141033',stone:'#5b5196',stoneL:'#8f86cf',stoneD:'#2a2350',plat:'#8f86cf',platL:'#c9c2ff',platD:'#5b5196',song:'cave'},
  sky:{sky:'#ffb48a',sun:'#fff3b0',hill:'#ffd3b6',hillD:'#ffc4a0',cloud:'#fff7f0',grass:'#ffe08a',grassD:'#e0a030',dirt:'#b8805a',dirtD:'#8a5a3c',brick:'#e07a5f',brickL:'#f4a58a',mortar:'#6d2e1f',stone:'#c08f6a',stoneL:'#e8c3a0',stoneD:'#7a5238',plat:'#ffffff',platL:'#ffffff',platD:'#f2c6b4',song:'sky'}
 };
-const SOLID=new Set(['#','B','M','S','U','?','=','[',']','{','}']);
+THEMES.room=Object.assign({},THEMES.cave,{sky:'#0a0818',song:'cave'});
+function makeRoom(){
+ const b=new B(30,'room','BONUS ROOM');
+ b.fill(0,29,10,11,'B').fill(0,1,0,9,'B').fill(28,29,0,9,'B').fill(5,27,0,1,'B')
+  .put(4,8,'ooooooooooo').put(5,4,'ooooooooo').put(8,6,'C').put(12,6,'C')
+  .put(16,7,'=====').put(16,5,'ooooo').put(16,3,'ooooo').pipe(24,3);
+ b.flag=9999;b.house=9999;b.cp=9999;b.warps=[{x:24,exit:true}];
+ return b;
+}
+const SOLID=new Set(['#','B','C','M','S','U','?','=','[',']','{','}']);
 
 /* ---------------- state ---------------- */
 let state='title',tick=0,paused=false,timer=0;
 let score=0,coins=0,lives=3,lvl=0,time=300,best=0,cpHit=false,combo=0,fs=0,fwait=0,flagY=24;
+let stash=null,pipe=null;
 let L=null,map=null,LW=0,th=THEMES.meadow,camX=0,ens=[],items=[],balls=[],fx=[],bumps=[];
 const pl={x:0,y:0,w:12,h:14,vx:0,vy:0,dir:1,form:0,onGround:false,inv:0,growT:0,anim:0,hidden:false,dieT:0,coy:0,jbuf:0};
 try{best=+localStorage.getItem('pip-best')||0}catch(_){}
@@ -293,6 +312,7 @@ function saveBest(){if(score>best){best=score;try{localStorage.setItem('pip-best
 function startGame(){score=0;coins=0;lives=3;lvl=0;cpHit=false;pl.form=0;toIntro()}
 function toIntro(){state='intro';timer=150;stopSong();loadLevel()}
 function loadLevel(){
+ stash=null;pipe=null;
  L=LEVELS[lvl]();map=L.m.map(r=>r.slice());LW=L.w;th=THEMES[L.theme];
  ens=L.en.map(e=>{const h=e.t==='g'?13:12;return{t:e.t,x:e.x*T+1,y:e.y*T+16-h,w:14,h,vx:-0.5,vy:0,act:false,flat:0,dead:false,gone:false,onGround:false}});
  items=[];balls=[];fx=[];bumps=[];flagY=24;fs=0;fwait=0;combo=0;
@@ -325,6 +345,11 @@ function bump(tx,ty){
  const c=map[ty][tx];
  if(c==='?'){map[ty][tx]='U';addCoin();fx.push({k:'coin',x:tx*T+4,y:ty*T-12,vy:-4.2,t:0});bumps.push({tx,ty,t:0})}
  else if(c==='M'){map[ty][tx]='U';items.push({k:pl.form===0?'berry':'flower',x:tx*T,y:ty*T,w:16,h:16,vx:0,vy:0,rise:16,onGround:false});SFX.appear();bumps.push({tx,ty,t:0})}
+ else if(c==='C'){
+  const k=tx+','+ty;map.cb=map.cb||{};const n=map.cb[k]||(map.cb[k]={left:10,until:tick+300});
+  n.left--;addCoin();fx.push({k:'coin',x:tx*T+4,y:ty*T-12,vy:-4.2,t:0});bumps.push({tx,ty,t:0});
+  if(n.left<=0||tick>n.until)map[ty][tx]='U';
+ }
  else if(c==='B'){
   if(pl.form>0){map[ty][tx]='.';score+=50;SFX.brk();[[-1,-5],[1,-5],[-1,-3],[1,-3]].forEach(([vx,vy],i)=>fx.push({k:'deb',x:tx*T+(i%2?10:2),y:ty*T+(i<2?2:10),vx,vy,t:0}))}
   else{bumps.push({tx,ty,t:0});SFX.bump()}
@@ -359,6 +384,7 @@ function update(){
  }
  else if(state==='dying')dying();
  else if(state==='flag')flagSeq();
+ else if(state==='pipe')pipeSeq();
  else if(state==='over'){if(--timer<=0)state='title'}
  else if(state==='win'){timer--;if(timer<=0&&(E.start||E.jump))state='title'}
  E.jump=E.run=E.start=0;
@@ -382,6 +408,7 @@ function play(){
  const x1=Math.floor(pl.x/T),x2=Math.floor((pl.x+pl.w-0.01)/T),y1=Math.max(0,Math.floor(pl.y/T)),y2=Math.min(11,Math.floor((pl.y+pl.h-0.01)/T));
  for(let ty=y1;ty<=y2;ty++)for(let tx=x1;tx<=x2;tx++)if(map[ty]&&map[ty][tx]==='o'){map[ty][tx]='.';addCoin()}
  if(!cpHit&&pl.x>L.cp*T)cpHit=true;
+ if(K.down&&pl.onGround&&L.warps){const c=pl.x+pl.w/2,fy=Math.floor((pl.y+pl.h)/T);for(const w of L.warps)if(map[fy]&&map[fy][w.x]==='['&&c>w.x*T+5&&c<w.x*T+27){startPipe(w);return}}
  // enemies
  for(const e of ens){
   if(!e.act){if(e.x<camX+W+24)e.act=true;else continue}
@@ -432,6 +459,28 @@ function play(){
  const tgt=pl.x-(W/2-16);if(tgt>camX)camX=Math.min(tgt,LW*T-W);
  if(pl.inv>0)pl.inv--;
  pl.anim+=Math.abs(pl.vx)*0.12;
+}
+function pipeTop(x){for(let r=0;r<12;r++)if(map[r][x]==='[')return r*T;return 160}
+function startPipe(w){state='pipe';pipe={t:0,mode:'down',w};pl.vx=0;pl.vy=0;pl.x=w.x*T+16-pl.w/2;SFX.pipe()}
+function pipeSeq(){
+ pipe.t++;
+ if(pipe.mode==='down'){pl.y+=1;if(pipe.t>=pl.h+6){if(pipe.w.exit)leaveRoom();else enterRoom(pipe.w)}}
+ else{pl.y-=1;if(pl.y+pl.h<=pipe.top){pl.y=pipe.top-pl.h;pl.onGround=true;state='play';pipe=null}}
+}
+function enterRoom(w){
+ stash={L,map,LW,th,ens,back:w.back};
+ L=makeRoom();map=L.m.map(r=>r.slice());LW=L.w;th=THEMES.room;
+ ens=[];items=[];balls=[];bumps=[];fx=[];
+ pl.x=3*T+2;pl.y=-pl.h;pl.vy=0;pl.onGround=false;camX=0;state='play';pipe=null;playSong(th.song);
+}
+function leaveRoom(){
+ const s=stash;stash=null;L=s.L;map=s.map;LW=s.LW;th=s.th;ens=s.ens.filter(e=>!e.dead&&!e.flat);
+ items=[];balls=[];bumps=[];fx=[];
+ const top=pipeTop(s.back);pl.x=s.back*T+16-pl.w/2;pl.y=top;pl.vy=0;
+ camX=Math.max(0,Math.min(pl.x-(W/2-16),LW*T-W));
+ if(s.back>L.cp)cpHit=true;
+ for(const e of ens)if(Math.abs(e.x-pl.x)<40)e.gone=true;ens=ens.filter(e=>!e.gone);
+ pipe={t:0,mode:'up',top};state='pipe';SFX.pipe();playSong(th.song);
 }
 function stepFx(){
  for(const f of fx){
@@ -486,6 +535,7 @@ const pad=(n,l)=>String(Math.max(0,Math.floor(n))).padStart(l,'0');
 function drawBG(cx){
  R(th.sky,0,0,W,H);
  const theme=L?L.theme:'meadow';
+ if(theme==='room')return;
  if(theme==='cave'){
   const p=cx*0.35,k0=Math.floor(p/48)-1;
   for(let k=k0;k<k0+W/48+3;k++){
@@ -514,7 +564,7 @@ function drawTile(c,x,y,tx,ty){
    R(th.dirtD,x+2+h,y+7,2,2);R(th.dirtD,x+11-h,y+12,2,2);R(th.dirtD,x+7,y+3+h,2,1);
    if(ty===0||map[ty-1][tx]!=='#'){R(th.grass,x,y,16,5);R(th.grassD,x,y+5,16,1);R(th.grass,x+2+h,y+5,3,2);R(th.grass,x+11,y+5,2,1)}
    break}
-  case 'B':
+  case 'C':case 'B':
    R(th.mortar,x,y,16,16);R(th.brick,x,y,7,7);R(th.brick,x+8,y,8,7);R(th.brick,x,y+8,3,7);R(th.brick,x+4,y+8,8,7);R(th.brick,x+13,y+8,3,7);
    R(th.brickL,x,y,7,1);R(th.brickL,x+8,y,8,1);R(th.brickL,x+4,y+8,8,1);R(th.brickL,x,y+8,3,1);R(th.brickL,x+13,y+8,3,1);break;
   case '?':case 'M':{
@@ -579,6 +629,7 @@ function drawWorld(){
  }
  const hx=L.house*T-cx;if(hx>-80&&hx<W)drawHouse(hx);
  for(const it of items)drawItem(it,cx);
+ if(state==='pipe')drawPlayer(cx);
  const t0=Math.floor(cx/T);
  for(let ty=0;ty<12;ty++)for(let tx=t0;tx<=t0+W/T&&tx<LW;tx++){
   const c=map[ty][tx];if(c==='.')continue;
@@ -592,8 +643,9 @@ function drawWorld(){
   for(let r=0;r<12;r++){const w=14-Math.abs(r-6)*2;R('#ff4f8b',px-w,flagY+r,w,1)}
   R('#fff',px-8,flagY+5,3,3);
  }
+ if(L.warps&&state==='play'&&(tick>>4)%2)for(const w of L.warps){const px=Math.round(w.x*T+16-cx);if(Math.abs(pl.x+6-(w.x*T+16))<64){const t=pipeTop(w.x);R('#fff',px-1,t-20,2,6);for(let i=0;i<4;i++)R('#fff',px-4+i,t-14+i,8-2*i,1)}}
  for(const e of ens)if(e.act)drawEnemy(e,cx);
- drawPlayer(cx);
+ if(state!=='pipe')drawPlayer(cx);
  for(const b of balls){const x=Math.round(b.x-cx),y=Math.round(b.y);disc(x+3,y+3,3,'#ff7b00');R('#ffe08a',x+2+((tick>>2)%2),y+2,2,2)}
  for(const f of fx){
   const x=Math.round(f.x-cx),y=Math.round(f.y);
