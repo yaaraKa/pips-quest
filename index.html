@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Pip's Quest</title>
 <meta name="claude:search" content="An original retro side-scrolling platformer inside a pocket handheld console. Play as Pip, a little hooded explorer: run, jump, stomp beetles, bump blocks for coins and power-up berries and fire seeds, and reach the flag in three worlds. Works with a keyboard or on-screen touch D-pad and A/B buttons; in the style of classic 8- and 16-bit platform games.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pip's Quest">
-<meta name="theme-color" content="#1b1440">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d0a1f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -45,12 +46,47 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
 }
 @media (max-height:520px){h1,.help,.scr p{display:none}body{padding:6px}.gb{padding:10px 12px;gap:8px 10px}canvas{width:min(100%,calc((100dvh - 92px) * 4 / 3))}}
 @media (hover:none){.help{display:none}}
+.rot{display:none}
+@media (hover:none) and (pointer:coarse){
+ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+ body{position:fixed;inset:0;padding:0;background:#0d0a1f;display:block}
+ h1{display:none}
+ .gb{position:fixed;inset:0;width:auto;border-radius:0;box-shadow:none;background:#0d0a1f;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"s s" "r r" "p a" "m m"}
+ .scr{background:none;box-shadow:none;padding:0;border-radius:0}
+ .scr p{display:none}
+ canvas{width:100%;border-radius:0}
+ .rot{display:block;grid-area:r;margin:10px 0 0;text-align:center;font-size:8px;color:#8f86c7}
+ .pad{width:164px;height:90px;align-self:center}
+ .pad,.ab{margin:0 10px}
+ .pad i{display:none}
+ .pad b{top:6px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.25);color:#fff;font-size:28px}
+ .pad b.on{background:rgba(255,210,63,.5);color:#fff}
+ .ab{transform:none;gap:10px}
+ .ab button{width:78px;height:78px;font-size:18px;background:rgba(255,79,139,.8);border:2px solid rgba(255,255,255,.3);box-shadow:none}
+ .ab button:last-child{margin-bottom:54px}
+ .ab button.on{background:#ffd23f;transform:scale(.94);box-shadow:none}
+ .mid{padding:6px 0 10px;gap:14px}
+ .mid button{min-height:40px;font-size:8px;background:rgba(255,255,255,.1);box-shadow:none}
+}
+@media (hover:none) and (pointer:coarse) and (orientation:landscape){
+ .gb{display:block;padding:0}
+ .scr{position:absolute;top:0;bottom:0;left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+ canvas{width:100%;height:100%}
+ .rot{display:none}
+ .pad{position:absolute;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px);opacity:.85}
+ .ab{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px);opacity:.85}
+ .ab button{width:76px;height:76px}
+ .pad b{width:76px;height:76px}
+ .mid{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 4px);padding:0;opacity:.6}
+ .mid button{min-height:34px;padding:0 12px}
+}
 </style>
 </head>
 <body>
 <h1>Pip's Quest</h1>
 <div class="gb" id="gb">
  <div class="scr"><canvas id="c" width="256" height="192"></canvas><p>POCKET <b>16</b></p></div>
+ <p class="rot">Turn your phone sideways for a bigger screen</p>
  <div class="pad" id="dpad" aria-label="Direction pad"><i class="h"></i><i class="v"></i><b class="lf" id="dl">◀</b><b class="rt" id="dr">▶</b></div>
  <div class="ab"><button id="bB" aria-label="B: run and throw">B</button><button id="bA" aria-label="A: jump">A</button></div>
  <div class="mid"><button id="bSnd">SOUND ON</button><button id="bStart">START</button></div>
@@ -59,7 +95,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
 <script>
 {
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const W=256,H=192,T=16;
+let W=256;const H=192,T=16;
 ctx.imageSmoothingEnabled=false;
 
 /* ---------------- input ---------------- */
@@ -261,7 +297,7 @@ function loadLevel(){
  ens=L.en.map(e=>{const h=e.t==='g'?13:12;return{t:e.t,x:e.x*T+1,y:e.y*T+16-h,w:14,h,vx:-0.5,vy:0,act:false,flat:0,dead:false,gone:false,onGround:false}});
  items=[];balls=[];fx=[];bumps=[];flagY=24;fs=0;fwait=0;combo=0;
  pl.h=pl.form?28:14;pl.x=(cpHit?L.cp:3)*T+2;pl.y=160-pl.h;pl.vx=pl.vy=0;pl.dir=1;pl.inv=0;pl.growT=0;pl.hidden=false;pl.dieT=0;pl.onGround=true;
- time=L.time;camX=Math.max(0,Math.min(pl.x-112,LW*T-W));
+ time=L.time;camX=Math.max(0,Math.min(pl.x-(W/2-16),LW*T-W));
 }
 
 /* ---------------- physics helpers ---------------- */
@@ -393,7 +429,7 @@ function play(){
   const y=pl.y,pts=y<40?5000:y<70?2000:y<100?800:y<130?400:100;addScore(pts,pl.x+14,pl.y);
   stopSong();SFX.flag();
  }
- const tgt=pl.x-112;if(tgt>camX)camX=Math.min(tgt,LW*T-W);
+ const tgt=pl.x-(W/2-16);if(tgt>camX)camX=Math.min(tgt,LW*T-W);
  if(pl.inv>0)pl.inv--;
  pl.anim+=Math.abs(pl.vx)*0.12;
 }
@@ -426,7 +462,7 @@ function flagSeq(){
  }else if(fwait===1){
   pl.vx=1.2;pl.x+=pl.vx;collideX(pl);pl.vy=Math.min(pl.vy+0.34,5);pl.y+=pl.vy;collideY(pl);pl.anim+=0.15;
   if(pl.x+pl.w/2>=L.house*T+32){pl.hidden=true;fwait=2}
-  const tgt=pl.x-112;if(tgt>camX)camX=Math.min(tgt,LW*T-W);
+  const tgt=pl.x-(W/2-16);if(tgt>camX)camX=Math.min(tgt,LW*T-W);
  }else if(fwait===2){
   if(time>0){const d=Math.min(time,2);time-=d;score+=d*50;if(tick%3===0)SFX.tick()}
   else{fwait=3;fs=0}
@@ -452,7 +488,7 @@ function drawBG(cx){
  const theme=L?L.theme:'meadow';
  if(theme==='cave'){
   const p=cx*0.35,k0=Math.floor(p/48)-1;
-  for(let k=k0;k<k0+8;k++){
+  for(let k=k0;k<k0+W/48+3;k++){
    const x=Math.round(k*48-p),hh=24+Math.floor(hs(k)*5)*10;
    for(let r=0;r<hh;r+=2){const w=Math.round(18*(1-r/hh));R(th.hill,x+9-(w>>1),16+r,w,2)}
    mound(x+10,160,40,20+Math.floor(hs(k+7)*4)*8,th.hillD);
@@ -461,13 +497,13 @@ function drawBG(cx){
   }
   return;
  }
- if(theme==='sky'){disc(196-Math.round(cx*0.02)%300,58,22,th.sun);}
+ if(theme==='sky'){disc(W-60-Math.round(cx*0.02)%300,58,22,th.sun);}
  const p1=cx*0.2,k1=Math.floor(p1/128)-1;
- for(let k=k1;k<k1+4;k++)mound(Math.round(k*128-p1),160,110,theme==='sky'?50:44+Math.floor(hs(k)*3)*12,th.hill);
+ for(let k=k1;k<k1+W/128+3;k++)mound(Math.round(k*128-p1),160,110,theme==='sky'?50:44+Math.floor(hs(k)*3)*12,th.hill);
  const p2=cx*0.45,k2=Math.floor(p2/96)-1;
  if(theme==='meadow')for(let k=k2;k<k2+5;k++)mound(Math.round(k*96-p2+30),160,60,24+Math.floor(hs(k+11)*3)*6,th.hillD);
  const p3=cx*0.15,k3=Math.floor(p3/80)-1;
- for(let k=k3;k<k3+6;k++)cloud(Math.round(k*80-p3+hs(k)*30),24+Math.floor(hs(k+5)*4)*12,th.cloud);
+ for(let k=k3;k<k3+W/80+3;k++)cloud(Math.round(k*80-p3+hs(k)*30),24+Math.floor(hs(k+5)*4)*12,th.cloud);
  if(theme==='sky'){const p4=cx*0.6,k4=Math.floor(p4/120)-1;for(let k=k4;k<k4+4;k++)cloud(Math.round(k*120-p4+40),150+Math.floor(hs(k+2)*3)*8,th.hillD)}
 }
 const QG=[" #### ","##  ##","    ##","   ## ","  ##  ","  ##  ","      ","  ##  ","  ##  "];
@@ -539,12 +575,12 @@ function drawWorld(){
  drawBG(cx);
  if(L.theme==='meadow'){
   const t0=Math.floor(cx/T)-2;
-  for(let tx=t0;tx<t0+20;tx++)if(tx>0&&tx<LW-1&&(tx*7)%13===0&&map[10][tx]==='#'&&map[9][tx]==='.'&&map[9][tx+1]==='.')mound(tx*T-cx,160,34,14,th.bush);
+  for(let tx=t0;tx<t0+W/T+4;tx++)if(tx>0&&tx<LW-1&&(tx*7)%13===0&&map[10][tx]==='#'&&map[9][tx]==='.'&&map[9][tx+1]==='.')mound(tx*T-cx,160,34,14,th.bush);
  }
  const hx=L.house*T-cx;if(hx>-80&&hx<W)drawHouse(hx);
  for(const it of items)drawItem(it,cx);
  const t0=Math.floor(cx/T);
- for(let ty=0;ty<12;ty++)for(let tx=t0;tx<=t0+16&&tx<LW;tx++){
+ for(let ty=0;ty<12;ty++)for(let tx=t0;tx<=t0+W/T&&tx<LW;tx++){
   const c=map[ty][tx];if(c==='.')continue;
   let oy=0;for(const b of bumps)if(b.tx===tx&&b.ty===ty)oy=-Math.round(Math.sin(b.t/10*Math.PI)*5);
   drawTile(c,tx*T-cx,ty*T+oy,tx,ty);
@@ -569,9 +605,9 @@ function drawWorld(){
 }
 function drawHUD(){
  txt('PIP',8,6);txt(pad(score,6),8,16);
- drawCoin(84,13);txt('x'+pad(coins,2),92,16);
- txt('WORLD',140,6);txt('1-'+(lvl+1),148,16);
- txt('TIME',208,6);txt(pad(time,3),212,16);
+ drawCoin(Math.round(W*.33),13);txt('x'+pad(coins,2),Math.round(W*.33)+8,16);
+ txt('WORLD',W/2+12,6);txt('1-'+(lvl+1),W/2+20,16);
+ txt('TIME',W-48,6);txt(pad(time,3),W-44,16);
 }
 function render(){
  ctx.imageSmoothingEnabled=false;
@@ -579,32 +615,40 @@ function render(){
   L=L||{theme:'meadow'};th=THEMES.meadow;const cx=tick*0.4;
   const save=L;L={theme:'meadow'};drawBG(cx);L=save;
   for(let x=-(cx%16);x<W;x+=16){R(th.dirt,Math.round(x),160,16,32);R(th.grass,Math.round(x),160,16,5);R(th.grassD,Math.round(x),165,16,1)}
-  txt("PIP'S",128,34,'#ffd23f','center',24);txt('QUEST',128,62,'#ff4f8b','center',24);
-  ctx.drawImage(SP[1][(tick>>3)%2][0],120,128);
-  if((tick>>5)%2===0)txt('PRESS START',128,104,'#fff','center');
-  txt('BEST '+pad(best,6),128,176,'#1a1033','center');
+  txt("PIP'S",W/2,34,'#ffd23f','center',24);txt('QUEST',W/2,62,'#ff4f8b','center',24);
+  ctx.drawImage(SP[1][(tick>>3)%2][0],W/2-8,128);
+  if((tick>>5)%2===0)txt('PRESS START',W/2,104,'#fff','center');
+  txt('BEST '+pad(best,6),W/2,176,'#1a1033','center');
   return;
  }
  if(state==='intro'||state==='over'||state==='win'){
   R('#0d0a1f',0,0,W,H);
   if(state==='intro'){
    drawHUD();
-   txt('WORLD 1-'+(lvl+1),128,64,'#fff','center');txt(L.name,128,80,'#ffd23f','center');
-   ctx.drawImage(SP[0][0][0],100,104);txt('x  '+Math.max(0,lives),122,110);
-  }else if(state==='over'){txt('GAME OVER',128,84,'#ff4f8b','center',16);txt('SCORE '+pad(score,6),128,112,'#fff','center')}
+   txt('WORLD 1-'+(lvl+1),W/2,64,'#fff','center');txt(L.name,W/2,80,'#ffd23f','center');
+   ctx.drawImage(SP[0][0][0],W/2-28,104);txt('x  '+Math.max(0,lives),W/2-6,110);
+  }else if(state==='over'){txt('GAME OVER',W/2,84,'#ff4f8b','center',16);txt('SCORE '+pad(score,6),W/2,112,'#fff','center')}
   else{
-   txt('HOORAY!',128,42,'#ffd23f','center',16);txt('PIP MADE IT HOME',128,72,'#fff','center');
-   ctx.drawImage(SP[2][(tick>>3)%2][0],120,92);
-   txt('SCORE '+pad(score,6),128,136,'#fff','center');txt('BEST  '+pad(best,6),128,150,'#ffd23f','center');
-   if(timer<=0&&(tick>>5)%2===0)txt('PRESS START',128,172,'#ff4f8b','center');
+   txt('HOORAY!',W/2,42,'#ffd23f','center',16);txt('PIP MADE IT HOME',W/2,72,'#fff','center');
+   ctx.drawImage(SP[2][(tick>>3)%2][0],W/2-8,92);
+   txt('SCORE '+pad(score,6),W/2,136,'#fff','center');txt('BEST  '+pad(best,6),W/2,150,'#ffd23f','center');
+   if(timer<=0&&(tick>>5)%2===0)txt('PRESS START',W/2,172,'#ff4f8b','center');
   }
   return;
  }
  drawWorld();drawHUD();
- if(paused){R('rgba(10,6,30,0.55)',0,0,W,H);txt('PAUSED',128,88,'#fff','center',16)}
+ if(paused){R('rgba(10,6,30,0.55)',0,0,W,H);txt('PAUSED',W/2,88,'#fff','center',16)}
 }
 
 /* ---------------- loop ---------------- */
+const phone=matchMedia("(hover:none) and (pointer:coarse)");
+function fit(){
+ let w=256;
+ if(phone.matches&&innerWidth>innerHeight){const r=cv.parentElement.getBoundingClientRect();if(r.height>0)w=Math.max(256,Math.min(448,Math.round(192*r.width/r.height/2)*2))}
+ if(w!==W){W=w;cv.width=W;cv.height=H;ctx.imageSmoothingEnabled=false;if(L&&map)camX=Math.max(0,Math.min(camX,LW*T-W))}
+ cv.style.aspectRatio=W+"/"+H;
+}
+addEventListener("resize",fit);addEventListener("orientationchange",()=>setTimeout(fit,200));fit();
 let acc=0,last=performance.now();
 function frame(now){
  acc+=Math.min(100,now-last);last=now;
